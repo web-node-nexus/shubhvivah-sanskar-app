@@ -53,7 +53,9 @@ export type ChatMessage = {
   sent: boolean;
   time: string;
   read?: boolean;
-  type?: 'text' | 'voice' | 'photo' | 'location' | 'gif';
+  type?: 'text' | 'voice' | 'photo' | 'location' | 'gif' | 'file';
+  mediaUri?: string;
+  durationSec?: number;
   disappearing?: boolean;
 };
 
@@ -70,12 +72,22 @@ export type User = {
   name: string;
   email: string;
   phone: string;
-  image: number;
+  image: number | null;
+  imageUri?: string | null;
   isPremium: boolean;
   premiumTier?: PremiumTier;
   profileCompletion: number;
   city: string;
   profession: string;
+  education?: string;
+  religion?: string;
+  caste?: string;
+  about?: string;
+  age?: number | null;
+  height?: string;
+  salary?: string;
+  language?: string;
+  diet?: string;
   aiMatchScore?: number;
   dailyNewMatches?: number;
 };
@@ -104,6 +116,8 @@ export type AdvancedFilters = {
   nearbyOnly?: boolean;
 };
 
+export type PartnerPreferences = AdvancedFilters;
+
 export type AppNotification = {
   id: string;
   title: string;
@@ -120,6 +134,7 @@ export type AppNotification = {
     | 'gift'
     | 'calendar';
   read: boolean;
+  profileId?: string;
   type?:
     | 'view'
     | 'like'

@@ -1,6 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { CompositeNavigationProp, useNavigation } from '@react-navigation/native';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { NavigationProp, useNavigation } from '@react-navigation/native';
 import React from 'react';
 import {
   Modal,
@@ -8,11 +7,12 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TouchableOpacity,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../context/AppContext';
-import { RootStackParamList, MainTabParamList } from '../navigation/types';
+import { MainTabParamList, RootStackParamList } from '../navigation/types';
 import { colors } from '../theme/colors';
 
 type Props = {
@@ -20,21 +20,13 @@ type Props = {
   onClose: () => void;
 };
 
+type MenuScreen = Exclude<keyof RootStackParamList, 'MainTabs' | 'ProfileDetail' | 'ChatConversation' | 'Generic'>;
+
 const MENU_ITEMS: {
   icon: keyof typeof Ionicons.glyphMap;
   label: string;
   tab?: keyof MainTabParamList;
-  screen?:
-    | 'Shortlisted'
-    | 'Visitors'
-    | 'Premium'
-    | 'Settings'
-    | 'Help'
-    | 'SwipeMatch'
-    | 'AIAssistant'
-    | 'WeddingPlanner'
-    | 'FamilyMode'
-    | 'AdvancedFilters';
+  screen?: MenuScreen;
 }[] = [
   { icon: 'home-outline', label: 'Home', tab: 'Home' },
   { icon: 'flash-outline', label: 'Swipe Matches', screen: 'SwipeMatch' },
@@ -52,20 +44,12 @@ const MENU_ITEMS: {
   { icon: 'help-circle-outline', label: 'Help & Support', screen: 'Help' },
 ];
 
-type Nav = CompositeNavigationProp<
-  NativeStackNavigationProp<RootStackParamList>,
-  NativeStackNavigationProp<MainTabParamList>
->;
-
 export function SideMenu({ visible, onClose }: Props) {
   const insets = useSafeAreaInsets();
-  const navigation = useNavigation<Nav>();
+  const navigation = useNavigation<NavigationProp<RootStackParamList>>();
   const { logout, user } = useApp();
 
-  const go = (
-    tab?: keyof MainTabParamList,
-    screen?: (typeof MENU_ITEMS)[number]['screen'],
-  ) => {
+  const go = (tab?: keyof MainTabParamList, screen?: MenuScreen) => {
     onClose();
     setTimeout(() => {
       if (screen) {
@@ -73,45 +57,47 @@ export function SideMenu({ visible, onClose }: Props) {
       } else if (tab) {
         navigation.navigate('MainTabs', { screen: tab });
       }
-    }, 200);
+    }, 250);
   };
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={styles.overlay} onPress={onClose}>
-        <Pressable
-          style={[styles.drawer, { paddingTop: insets.top + 16 }]}
-          onPress={(e) => e.stopPropagation()}
-        >
+      <View style={styles.overlay}>
+        <Pressable style={StyleSheet.absoluteFillObject} onPress={onClose} />
+        <View style={[styles.drawer, { paddingTop: insets.top + 16 }]}>
           <View style={styles.drawerHeader}>
             <Text style={styles.drawerBrand}>Subhvivahsanskar</Text>
             <Text style={styles.drawerUser}>{user.name}</Text>
           </View>
           <ScrollView showsVerticalScrollIndicator={false}>
             {MENU_ITEMS.map((item) => (
-              <Pressable
+              <TouchableOpacity
                 key={item.label}
                 style={styles.menuItem}
+                activeOpacity={0.7}
                 onPress={() => go(item.tab, item.screen)}
               >
                 <Ionicons name={item.icon} size={22} color={colors.gold} />
                 <Text style={styles.menuLabel}>{item.label}</Text>
                 <Ionicons name="chevron-forward" size={16} color={colors.whiteDim} />
-              </Pressable>
+              </TouchableOpacity>
             ))}
-            <Pressable
+            <TouchableOpacity
               style={[styles.menuItem, styles.logout]}
+              activeOpacity={0.7}
               onPress={() => {
                 onClose();
-                logout();
+                setTimeout(() => {
+                  void logout();
+                }, 200);
               }}
             >
               <Ionicons name="log-out-outline" size={22} color={colors.danger} />
               <Text style={[styles.menuLabel, { color: colors.danger }]}>Logout</Text>
-            </Pressable>
+            </TouchableOpacity>
           </ScrollView>
-        </Pressable>
-      </Pressable>
+        </View>
+      </View>
     </Modal>
   );
 }
@@ -130,6 +116,7 @@ const styles = StyleSheet.create({
     borderRightColor: colors.border,
     paddingHorizontal: 16,
     paddingBottom: 24,
+    zIndex: 2,
   },
   drawerHeader: {
     paddingBottom: 20,

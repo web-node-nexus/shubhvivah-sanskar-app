@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
@@ -23,18 +23,35 @@ type Props = NativeStackScreenProps<AuthStackParamList, 'Login'>;
 
 export function LoginScreen({ navigation, route }: Props) {
   const { login } = useApp();
-  const [email, setEmail] = useState(route.params?.email ?? DEMO_CREDENTIALS.email);
-  const [password, setPassword] = useState(DEMO_CREDENTIALS.password);
+  const fromRegister = Boolean(route.params?.email);
+  const [email, setEmail] = useState(
+    route.params?.email ?? DEMO_CREDENTIALS.email,
+  );
+  const [password, setPassword] = useState(
+    fromRegister ? '' : DEMO_CREDENTIALS.password,
+  );
   const [loading, setLoading] = useState(false);
   const [showPass, setShowPass] = useState(false);
 
-  const handleLogin = async () => {
-    setLoading(true);
-    const ok = await login(email, password);
-    setLoading(false);
-    if (!ok) {
-      Alert.alert('Login Failed', 'Invalid email or password. Try demo credentials.');
+  useEffect(() => {
+    if (route.params?.email) {
+      setEmail(route.params.email);
+      setPassword('');
     }
+  }, [route.params?.email]);
+
+  const handleLogin = async () => {
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanPass = password.trim();
+    if (!cleanEmail || !cleanPass) {
+      Alert.alert('Error', 'Email aur password dono bhariye.');
+      return;
+    }
+    setLoading(true);
+    const ok = await login(cleanEmail, cleanPass);
+    setLoading(false);
+    // AppContext already shows Alert on failure
+    void ok;
   };
 
   return (
@@ -44,7 +61,10 @@ export function LoginScreen({ navigation, route }: Props) {
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={styles.flex}
         >
-          <ScrollView contentContainerStyle={styles.scroll}>
+          <ScrollView
+            contentContainerStyle={styles.scroll}
+            keyboardShouldPersistTaps="handled"
+          >
             <Pressable onPress={() => navigation.goBack()} style={styles.back}>
               <Ionicons name="arrow-back" size={24} color={colors.white} />
             </Pressable>
@@ -83,11 +103,17 @@ export function LoginScreen({ navigation, route }: Props) {
                 </Pressable>
               </View>
 
-              <GradientButton title="Login" onPress={handleLogin} loading={loading} />
+              <GradientButton
+                title="Login"
+                onPress={handleLogin}
+                loading={loading}
+                style={styles.btn}
+              />
 
               <Pressable onPress={() => navigation.navigate('Register')}>
                 <Text style={styles.link}>
-                  Don't have an account? <Text style={styles.linkGold}>Register</Text>
+                  Don't have an account?{' '}
+                  <Text style={styles.linkGold}>Register</Text>
                 </Text>
               </Pressable>
             </View>
@@ -95,7 +121,9 @@ export function LoginScreen({ navigation, route }: Props) {
             <View style={styles.demo}>
               <Text style={styles.demoTitle}>Demo Login</Text>
               <Text style={styles.demoText}>{DEMO_CREDENTIALS.email}</Text>
-              <Text style={styles.demoText}>Password: {DEMO_CREDENTIALS.password}</Text>
+              <Text style={styles.demoText}>
+                Password: {DEMO_CREDENTIALS.password}
+              </Text>
             </View>
           </ScrollView>
         </KeyboardAvoidingView>
@@ -105,16 +133,10 @@ export function LoginScreen({ navigation, route }: Props) {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.maroonDark,
-  },
+  container: { flex: 1, backgroundColor: colors.maroonDark },
   safe: { flex: 1 },
   flex: { flex: 1 },
-  scroll: {
-    padding: 24,
-    paddingTop: 12,
-  },
+  scroll: { padding: 24, paddingTop: 12, paddingBottom: 40 },
   back: {
     width: 40,
     height: 40,
@@ -153,21 +175,15 @@ const styles = StyleSheet.create({
   },
   passWrap: { position: 'relative' },
   passInput: { paddingRight: 48 },
-  eye: {
-    position: 'absolute',
-    right: 14,
-    top: 14,
-  },
+  eye: { position: 'absolute', right: 14, top: 14 },
+  btn: { marginTop: 12 },
   link: {
     color: colors.whiteMuted,
     textAlign: 'center',
     marginTop: 20,
     fontSize: 14,
   },
-  linkGold: {
-    color: colors.gold,
-    fontWeight: '700',
-  },
+  linkGold: { color: colors.gold, fontWeight: '700' },
   demo: {
     marginTop: 32,
     padding: 16,
@@ -181,8 +197,5 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     marginBottom: 6,
   },
-  demoText: {
-    color: colors.whiteDim,
-    fontSize: 13,
-  },
+  demoText: { color: colors.whiteDim, fontSize: 13 },
 });

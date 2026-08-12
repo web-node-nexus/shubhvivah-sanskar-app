@@ -9,7 +9,6 @@ import React, {
 } from 'react';
 import { Alert } from 'react-native';
 import {
-  DEMO_CREDENTIALS,
   INITIAL_NOTIFICATIONS,
   currentUser as defaultUser,
   defaultAdvancedFilters,
@@ -27,35 +26,30 @@ import {
   SwipeAction,
   User,
 } from '../types';
-import { filterByAdvanced } from '../utils/helpers';
+import { filterByAdvanced, calcProfileCompletion } from '../utils/helpers';
+import { getApiToken, setApiToken } from '../services/apiClient';
+import { apiLogin, apiLogout, apiRegister, ApiUser } from '../services/authService';
 
 const STORAGE_KEY = '@subhvivah_app_state';
-const REGISTERED_USERS_KEY = '@subhvivah_registered_users';
 
-type RegisteredUser = {
-  name: string;
-  email: string;
-  password: string;
-};
-
-async function getRegisteredUsers(): Promise<RegisteredUser[]> {
-  try {
-    const raw = await AsyncStorage.getItem(REGISTERED_USERS_KEY);
-    return raw ? (JSON.parse(raw) as RegisteredUser[]) : [];
-  } catch {
-    return [];
-  }
-}
-
-async function saveRegisteredUser(user: RegisteredUser): Promise<boolean> {
-  const users = await getRegisteredUsers();
-  const email = user.email.trim().toLowerCase();
-  if (users.some((u) => u.email === email)) {
-    return false;
-  }
-  users.push({ ...user, email, name: user.name.trim() });
-  await AsyncStorage.setItem(REGISTERED_USERS_KEY, JSON.stringify(users));
-  return true;
+function mapApiUser(apiUser: ApiUser, prev?: User): User {
+  const base: User = {
+    ...defaultUser,
+    ...(prev ?? {}),
+    id: String(apiUser.id),
+    name: apiUser.name || prev?.name || '',
+    email: apiUser.email || prev?.email || '',
+    phone: apiUser.phone || prev?.phone || '',
+    city: apiUser.city || prev?.city || '',
+    profession: apiUser.profession || prev?.profession || '',
+    isPremium: prev?.isPremium ?? false,
+    image: prev?.image ?? null,
+    imageUri: prev?.imageUri ?? null,
+  };
+  return {
+    ...base,
+    profileCompletion: calcProfileCompletion(base),
+  };
 }
 
 type AppState = {
@@ -77,7 +71,13 @@ type AppState = {
 type AppContextValue = AppState & {
   isLoading: boolean;
   login: (email: string, password: string) => Promise<boolean>;
-  register: (name: string, email: string, password: string) => Promise<boolean>;
+  register: (
+    name: string,
+    email: string,
+    phone: string,
+    password: string,
+    passwordConfirmation: string,
+  ) => Promise<boolean>;
   logout: () => Promise<void>;
   toggleShortlist: (profileId: string) => void;
   sendInterest: (profileId: string) => void;
@@ -86,7 +86,14 @@ type AppContextValue = AppState & {
   getFilteredMatches: (tab: MatchTab) => Profile[];
   searchProfiles: (query: string) => Profile[];
   getChatForProfile: (profileId: string) => Chat | undefined;
-  sendMessage: (profileId: string, text: string, type?: ChatMessage['type']) => void;
+  sendMessage: (
+    profileId: string,
+    text: string,
+    type?: ChatMessage['type'],
+    extras?: { mediaUri?: string; durationSec?: number },
+  ) => void;
+  updateUser: (patch: Partial<User>) => void;
+  activatePremium: (tier: NonNullable<User['premiumTier']>) => void;
   setSearchQuery: (query: string) => void;
   setProfileFilter: (filter: ProfileFilter) => void;
   setAdvancedFilters: (filters: AdvancedFilters) => void;
@@ -96,6 +103,8 @@ type AppContextValue = AppState & {
   getUnreadNotificationCount: () => number;
   markNotificationRead: (id: string) => void;
   markAllNotificationsRead: () => void;
+  clearAllNotifications: () => void;
+  removeNotification: (id: string) => void;
 };
 
 const defaultState: AppState = {
@@ -142,6 +151,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             skipped: parsed.skipped ?? [],
           });
         }
+
+        const token = await getApiToken();
+        if (token) {
+          // Live website session auth: keep locally saved user profile.
+          setState((prev) => ({
+            ...prev,
+            isAuthenticated: true,
+            profiles: defaultProfiles,
+          }));
+        }
       } catch {
         // ignore corrupt storage
       } finally {
@@ -156,56 +175,74 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
   }, []);
 
-  const login = useCallback(
-    async (email: string, password: string) => {
-      const normalized = email.trim().toLowerCase();
-      if (
-        normalized === DEMO_CREDENTIALS.email &&
-        password === DEMO_CREDENTIALS.password
-      ) {
-        await persist({ ...state, isAuthenticated: true, user: defaultUser });
-        return true;
-      }
+  const login = useCallback(async (email: string, password: string) => {
+    const normalized = email.trim().toLowerCase();
+    const pass = password.trim();
+    if (!normalized || !pass) return false;
 
-      const registered = await getRegisteredUsers();
-      const match = registered.find(
-        (u) => u.email === normalized && u.password === password,
-      );
-      if (match) {
-        await persist({
-          ...state,
+    try {
+      const data = await apiLogin(normalized, pass);
+      setState((prev) => {
+        const next = {
+          ...prev,
           isAuthenticated: true,
-          user: {
-            ...defaultUser,
-            name: match.name,
-            email: match.email,
-            isPremium: false,
-            profileCompletion: 35,
-          },
-        });
-        return true;
-      }
-
+          user: mapApiUser(data.user, prev.user),
+          profiles: defaultProfiles,
+        };
+        const { profiles: _, ...toSave } = next;
+        AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
+        return next;
+      });
+      return true;
+    } catch (err: any) {
+      const msg =
+        err?.errors?.email?.[0] ||
+        err?.message ||
+        'Login failed. Please check your credentials.';
+      Alert.alert('Login Failed', msg);
       return false;
-    },
-    [persist, state],
-  );
+    }
+  }, []);
 
   const register = useCallback(
-    async (name: string, email: string, password: string) => {
-      const saved = await saveRegisteredUser({
-        name: name.trim() || 'New Member',
-        email: email.trim().toLowerCase(),
-        password,
-      });
-      return saved;
+    async (
+      name: string,
+      email: string,
+      phone: string,
+      password: string,
+      passwordConfirmation: string,
+    ) => {
+      try {
+        await apiRegister({
+          name: name.trim(),
+          email: email.trim().toLowerCase(),
+          phone: phone.trim(),
+          password: password.trim(),
+          password_confirmation: passwordConfirmation.trim(),
+        });
+        return true;
+      } catch (err: any) {
+        const firstError =
+          err?.errors?.email?.[0] ||
+          err?.errors?.phone?.[0] ||
+          err?.errors?.password?.[0] ||
+          err?.message ||
+          'Registration failed.';
+        Alert.alert('Registration Failed', firstError);
+        return false;
+      }
     },
     [],
   );
 
   const logout = useCallback(async () => {
+    try {
+      await apiLogout();
+    } catch {
+      await setApiToken(null);
+    }
     await AsyncStorage.removeItem(STORAGE_KEY);
-    setState(defaultState);
+    setState({ ...defaultState, isAuthenticated: false });
   }, []);
 
   const toggleShortlist = useCallback(
@@ -293,9 +330,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const sendMessage = useCallback(
-    (profileId: string, text: string, type: ChatMessage['type'] = 'text') => {
+    (
+      profileId: string,
+      text: string,
+      type: ChatMessage['type'] = 'text',
+      extras?: { mediaUri?: string; durationSec?: number },
+    ) => {
       const trimmed = text.trim();
-      if (!trimmed) return;
+      if (!trimmed && !extras?.mediaUri) return;
 
       const now = new Date();
       const time = now.toLocaleTimeString('en-IN', {
@@ -305,11 +347,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
       const newMsg: ChatMessage = {
         id: `m-${Date.now()}`,
-        text: trimmed,
+        text: trimmed || (type === 'photo' ? '📷 Photo' : type === 'file' ? '📎 File' : type === 'voice' ? '🎤 Voice note' : ''),
         sent: true,
         time,
         read: false,
         type,
+        mediaUri: extras?.mediaUri,
+        durationSec: extras?.durationSec,
       };
 
       const existing = state.chats.find((c) => c.profileId === profileId);
@@ -363,6 +407,31 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [persist, state],
   );
 
+  const updateUser = useCallback(
+    (patch: Partial<User>) => {
+      const merged = { ...state.user, ...patch };
+      const user = {
+        ...merged,
+        profileCompletion: calcProfileCompletion(merged),
+      };
+      persist({ ...state, user });
+    },
+    [persist, state],
+  );
+
+  const activatePremium = useCallback(
+    (tier: NonNullable<User['premiumTier']>) => {
+      const user = {
+        ...state.user,
+        isPremium: true,
+        premiumTier: tier,
+      };
+      persist({ ...state, user });
+      Alert.alert('Premium Activated', `${tier.toUpperCase()} plan is now active on your account.`);
+    },
+    [persist, state],
+  );
+
   const handleSwipe = useCallback(
     (profileId: string, action: SwipeAction) => {
       if (action === 'skip') {
@@ -409,20 +478,54 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setState((prev) => ({ ...prev, advancedFilters: filters }));
   }, []);
 
-  const markNotificationRead = useCallback((id: string) => {
-    setState((prev) => ({
-      ...prev,
-      notifications: prev.notifications.map((n) =>
-        n.id === id ? { ...n, read: true } : n,
-      ),
-    }));
-  }, []);
+  const markNotificationRead = useCallback(
+    (id: string) => {
+      setState((prev) => {
+        const next = {
+          ...prev,
+          notifications: prev.notifications.map((n) =>
+            n.id === id ? { ...n, read: true } : n,
+          ),
+        };
+        const { profiles: _, ...toSave } = next;
+        void AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
+        return next;
+      });
+    },
+    [],
+  );
 
   const markAllNotificationsRead = useCallback(() => {
-    setState((prev) => ({
-      ...prev,
-      notifications: prev.notifications.map((n) => ({ ...n, read: true })),
-    }));
+    setState((prev) => {
+      const next = {
+        ...prev,
+        notifications: prev.notifications.map((n) => ({ ...n, read: true })),
+      };
+      const { profiles: _, ...toSave } = next;
+      void AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
+      return next;
+    });
+  }, []);
+
+  const clearAllNotifications = useCallback(() => {
+    setState((prev) => {
+      const next = { ...prev, notifications: [] };
+      const { profiles: _, ...toSave } = next;
+      void AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
+      return next;
+    });
+  }, []);
+
+  const removeNotification = useCallback((id: string) => {
+    setState((prev) => {
+      const next = {
+        ...prev,
+        notifications: prev.notifications.filter((n) => n.id !== id),
+      };
+      const { profiles: _, ...toSave } = next;
+      void AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
+      return next;
+    });
   }, []);
 
   const getUnreadNotificationCount = useCallback(() => {
@@ -460,6 +563,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       searchProfiles,
       getChatForProfile,
       sendMessage,
+      updateUser,
+      activatePremium,
       setSearchQuery,
       setProfileFilter,
       setAdvancedFilters,
@@ -469,6 +574,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       getUnreadNotificationCount,
       markNotificationRead,
       markAllNotificationsRead,
+      clearAllNotifications,
+      removeNotification,
     }),
     [
       state,
@@ -484,6 +591,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       searchProfiles,
       getChatForProfile,
       sendMessage,
+      updateUser,
+      activatePremium,
       setSearchQuery,
       setProfileFilter,
       setAdvancedFilters,
@@ -493,6 +602,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       getUnreadNotificationCount,
       markNotificationRead,
       markAllNotificationsRead,
+      clearAllNotifications,
+      removeNotification,
     ],
   );
 

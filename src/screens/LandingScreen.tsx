@@ -1,8 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
+import { Audio, ResizeMode, Video } from 'expo-av';
+import { useFocusEffect } from '@react-navigation/native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import React from 'react';
+import React, { useCallback, useRef } from 'react';
 import {
   Dimensions,
   Pressable,
@@ -33,6 +35,35 @@ const TRUST_ITEMS = [
 ];
 
 export function LandingScreen({ navigation }: Props) {
+  const cardVideoRef = useRef<Video>(null);
+
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      (async () => {
+        try {
+          await Audio.setAudioModeAsync({
+            allowsRecordingIOS: false,
+            playsInSilentModeIOS: true,
+            staysActiveInBackground: false,
+            shouldDuckAndroid: false,
+            playThroughEarpieceAndroid: false,
+          });
+          if (!active) return;
+          await cardVideoRef.current?.setIsMutedAsync(false);
+          await cardVideoRef.current?.setVolumeAsync(1);
+          await cardVideoRef.current?.playAsync();
+        } catch {
+          // ignore play errors
+        }
+      })();
+      return () => {
+        active = false;
+        cardVideoRef.current?.pauseAsync().catch(() => undefined);
+      };
+    }, []),
+  );
+
   return (
     <View style={styles.container}>
       <LinearGradient
@@ -44,135 +75,129 @@ export function LandingScreen({ navigation }: Props) {
       <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
         <View style={styles.page}>
           <View style={styles.topBlock}>
-            {/* Decorative arch header */}
             <View style={styles.headerWrap}>
-            <Image
-              source={images.landingArchBg}
-              style={styles.archBg}
-              contentFit="cover"
-              contentPosition="top"
-            />
-            <LinearGradient
-              colors={['transparent', 'rgba(45,10,20,0.4)', 'rgba(45,10,20,0.95)']}
-              style={styles.archFade}
-            />
-
-            <Image source={images.logo} style={styles.logo} contentFit="contain" />
-            <Text style={styles.brand}>Subhvivahsanskar</Text>
-            <Text style={styles.tagline}>
-              Where Trust Meets <Text style={styles.gold}>True Love</Text>
-            </Text>
-            <Ionicons name="heart" size={14} color={colors.gold} style={styles.heartIcon} />
-            <Text style={styles.subtitle}>India's Most Trusted Matrimony Platform</Text>
-          </View>
-
-          {/* Verified profiles card */}
-          <View style={styles.verifiedCard}>
-            <LinearGradient
-              colors={['rgba(80,15,30,0.95)', 'rgba(45,10,20,0.98)']}
-              style={StyleSheet.absoluteFillObject}
-            />
-            <View style={styles.verifiedLeft}>
-              <View style={styles.shieldCircle}>
-                <Ionicons name="shield-checkmark" size={22} color={colors.gold} />
-              </View>
-              <View style={styles.verifiedTextWrap}>
-                <Text style={styles.verifiedTitle}>95% Physically Verified Profiles</Text>
-                <Text style={styles.verifiedSub}>Genuine. Safe. Trusted.</Text>
-              </View>
-            </View>
-            <View style={styles.verifiedPhotoWrap}>
               <Image
-                source={images.landingVerifiedCouple}
-                style={styles.verifiedPhoto}
+                source={images.landingArchBg}
+                style={styles.archBg}
                 contentFit="cover"
+                contentPosition="top"
               />
-              <View style={styles.verifiedCheck}>
-                <Ionicons name="checkmark" size={10} color={colors.white} />
+              <LinearGradient
+                colors={['transparent', 'rgba(45,10,20,0.4)', 'rgba(45,10,20,0.95)']}
+                style={styles.archFade}
+              />
+
+              <Image source={images.logo} style={styles.logo} contentFit="cover" />
+              <Text style={styles.brand}>Subhvivahsanskar</Text>
+              <Text style={styles.tagline}>
+                Where Trust Meets <Text style={styles.gold}>True Love</Text>
+              </Text>
+              <Ionicons name="heart" size={14} color={colors.gold} style={styles.heartIcon} />
+              <Text style={styles.subtitle}>India's Most Trusted Matrimony Platform</Text>
+              <View style={styles.subtitleSpacer} />
+            </View>
+
+            {/* Verified card — original image */}
+            <View style={styles.verifiedCard}>
+              <LinearGradient
+                colors={['rgba(80,15,30,0.95)', 'rgba(45,10,20,0.98)']}
+                style={StyleSheet.absoluteFillObject}
+              />
+              <View style={styles.verifiedLeft}>
+                <View style={styles.shieldCircle}>
+                  <Ionicons name="shield-checkmark" size={22} color={colors.gold} />
+                </View>
+                <View style={styles.verifiedTextWrap}>
+                  <Text style={styles.verifiedTitle}>95% Physically Verified Profiles</Text>
+                  <Text style={styles.verifiedSub}>Genuine. Safe. Trusted.</Text>
+                </View>
               </View>
+              <View style={styles.verifiedPhotoWrap}>
+                <Image
+                  source={images.landingVerifiedCouple}
+                  style={styles.verifiedPhoto}
+                  contentFit="cover"
+                />
+                <View style={styles.verifiedCheck}>
+                  <Ionicons name="checkmark" size={10} color={colors.white} />
+                </View>
+              </View>
+            </View>
+
+            <Pressable
+              onPress={() => navigation.navigate('Register')}
+              style={({ pressed }) => [pressed && styles.pressed]}
+            >
+              <LinearGradient
+                colors={['#F08C2D', '#E85D75', '#B41658']}
+                start={{ x: 0, y: 0.5 }}
+                end={{ x: 1, y: 0.5 }}
+                style={styles.primaryCta}
+              >
+                <View style={styles.ctaIconLeft}>
+                  <Ionicons name="person-add" size={20} color={colors.white} />
+                </View>
+                <Text style={styles.primaryCtaText}>Create Free Profile</Text>
+                <View style={styles.ctaArrow}>
+                  <Ionicons name="chevron-forward" size={18} color={colors.white} />
+                </View>
+              </LinearGradient>
+            </Pressable>
+
+            <Pressable
+              onPress={() => navigation.navigate('Login')}
+              style={({ pressed }) => [styles.loginCta, pressed && styles.pressed]}
+            >
+              <Ionicons name="log-in-outline" size={20} color={colors.white} />
+              <Text style={styles.loginCtaText}>Login / Register</Text>
+            </Pressable>
+
+            <View style={styles.trustRow}>
+              {TRUST_ITEMS.map((item) => (
+                <View key={item.label} style={styles.trustItem}>
+                  <View style={styles.trustIconCircle}>
+                    <Ionicons name={item.icon} size={20} color={colors.gold} />
+                  </View>
+                  <Text style={styles.trustLabel}>{item.label}</Text>
+                </View>
+              ))}
             </View>
           </View>
 
-          {/* CTA Buttons */}
-          <Pressable
-            onPress={() => navigation.navigate('Register')}
-            style={({ pressed }) => [pressed && styles.pressed]}
-          >
-            <LinearGradient
-              colors={['#F08C2D', '#E85D75', '#B41658']}
-              start={{ x: 0, y: 0.5 }}
-              end={{ x: 1, y: 0.5 }}
-              style={styles.primaryCta}
-            >
-              <View style={styles.ctaIconLeft}>
-                <Ionicons name="person-add" size={20} color={colors.white} />
-              </View>
-              <Text style={styles.primaryCtaText}>Create Free Profile</Text>
-              <View style={styles.ctaArrow}>
-                <Ionicons name="chevron-forward" size={18} color={colors.white} />
-              </View>
-            </LinearGradient>
-          </Pressable>
-
-          <Pressable
-            onPress={() => navigation.navigate('Login')}
-            style={({ pressed }) => [styles.loginCta, pressed && styles.pressed]}
-          >
-            <Ionicons name="log-in-outline" size={20} color={colors.white} />
-            <Text style={styles.loginCtaText}>Login / Register</Text>
-          </Pressable>
-
-          {/* Trust badges */}
-          <View style={styles.trustRow}>
-            {TRUST_ITEMS.map((item) => (
-              <View key={item.label} style={styles.trustItem}>
-                <View style={styles.trustIconCircle}>
-                  <Ionicons name={item.icon} size={20} color={colors.gold} />
-                </View>
-                <Text style={styles.trustLabel}>{item.label}</Text>
-              </View>
-            ))}
-          </View>
-          </View>
-
-          {/* Wedding hero — fills remaining screen space */}
+          {/* Card just below Secure / KYC / Privacy — video with sound */}
           <View style={styles.heroWrap}>
-            <Image
-              source={images.landingWeddingHero}
-              style={styles.heroImage}
-              contentFit="cover"
-              contentPosition="center"
+            <Video
+              ref={cardVideoRef}
+              source={require('../../assets/videos/landing-card.mp4')}
+              style={styles.heroVideo}
+              resizeMode={ResizeMode.COVER}
+              shouldPlay
+              isLooping
+              volume={1}
+              isMuted={false}
+              useNativeControls={false}
             />
             <LinearGradient
-              colors={['transparent', 'rgba(45,10,20,0.2)', 'rgba(45,10,20,0.7)']}
+              colors={['transparent', 'rgba(45,10,20,0.15)', 'rgba(45,10,20,0.55)']}
               style={styles.heroFade}
             />
           </View>
 
           <View style={styles.bottomBlock}>
-          <View style={styles.statsBox}>
-            <View style={styles.statsRow}>
-              {STATS.map((stat, index) => (
-                <React.Fragment key={stat.label}>
-                  <View style={styles.statItem}>
-                    <Ionicons name={stat.icon} size={16} color={colors.gold} />
-                    <Text style={styles.statValue}>{stat.value}</Text>
-                    <Text style={styles.statLabel}>{stat.label}</Text>
-                  </View>
-                  {index < STATS.length - 1 && <View style={styles.statDivider} />}
-                </React.Fragment>
-              ))}
+            <View style={styles.statsBox}>
+              <View style={styles.statsRow}>
+                {STATS.map((stat, index) => (
+                  <React.Fragment key={stat.label}>
+                    <View style={styles.statItem}>
+                      <Ionicons name={stat.icon} size={16} color={colors.gold} />
+                      <Text style={styles.statValue}>{stat.value}</Text>
+                      <Text style={styles.statLabel}>{stat.label}</Text>
+                    </View>
+                    {index < STATS.length - 1 && <View style={styles.statDivider} />}
+                  </React.Fragment>
+                ))}
+              </View>
             </View>
-          </View>
-
-          {/* Footer tagline */}
-          <View style={styles.footer}>
-            <Ionicons name="heart" size={12} color="#E85D75" />
-            <Text style={styles.footerText}>
-              Because every love story deserves a trusted beginning.
-            </Text>
-            <Ionicons name="heart" size={12} color="#E85D75" />
-          </View>
           </View>
         </View>
       </SafeAreaView>
@@ -199,10 +224,9 @@ const styles = StyleSheet.create({
   headerWrap: {
     alignItems: 'center',
     paddingTop: 14,
-    paddingBottom: 10,
+    paddingBottom: 6,
     paddingHorizontal: 20,
-    height: height * 0.21,
-    overflow: 'hidden',
+    minHeight: height * 0.2,
   },
   archBg: {
     position: 'absolute',
@@ -224,6 +248,10 @@ const styles = StyleSheet.create({
     height: 60,
     marginTop: 18,
     marginBottom: 6,
+    borderRadius: 30,
+    overflow: 'hidden',
+    borderWidth: 2,
+    borderColor: 'rgba(212,175,55,0.55)',
   },
   brand: {
     fontFamily: 'PlayfairDisplay_700Bold',
@@ -246,12 +274,18 @@ const styles = StyleSheet.create({
     fontSize: 11,
     textAlign: 'center',
     letterSpacing: 0.2,
+    marginTop: 4,
+  },
+  subtitleSpacer: {
+    height: 18,
+    width: '100%',
   },
   verifiedCard: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     marginHorizontal: 20,
+    marginTop: 4,
     marginBottom: 10,
     paddingVertical: 10,
     paddingHorizontal: 12,
@@ -264,6 +298,7 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.15,
     shadowRadius: 8,
     elevation: 4,
+    minHeight: 64,
   },
   verifiedLeft: {
     flexDirection: 'row',
@@ -417,9 +452,15 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     borderWidth: 1,
     borderColor: 'rgba(212,175,55,0.25)',
-    minHeight: 100,
+    minHeight: 120,
+    backgroundColor: '#000',
   },
   heroImage: {
+    width: '100%',
+    height: '100%',
+    flex: 1,
+  },
+  heroVideo: {
     width: '100%',
     height: '100%',
     flex: 1,
@@ -440,45 +481,25 @@ const styles = StyleSheet.create({
   statsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
   },
   statItem: {
     flex: 1,
     alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 2,
+    gap: 2,
   },
   statValue: {
-    color: colors.white,
-    fontSize: 12,
-    fontWeight: '700',
+    color: colors.gold,
+    fontSize: 14,
+    fontWeight: '800',
   },
   statLabel: {
     color: colors.whiteDim,
     fontSize: 9,
     textAlign: 'center',
-    lineHeight: 12,
   },
   statDivider: {
     width: 1,
-    height: 36,
+    height: 28,
     backgroundColor: colors.borderLight,
-  },
-  footer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    marginTop: 10,
-    paddingHorizontal: 16,
-    paddingBottom: 4,
-  },
-  footerText: {
-    color: colors.gold,
-    fontSize: 11,
-    fontStyle: 'italic',
-    textAlign: 'center',
-    flex: 1,
-    lineHeight: 16,
   },
 });

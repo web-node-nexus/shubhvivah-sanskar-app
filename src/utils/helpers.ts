@@ -79,12 +79,53 @@ export function filterByAdvanced<
     )
       return false;
     if (filters.diet && p.diet && p.diet !== filters.diet) return false;
+    if (
+      filters.height &&
+      p.height &&
+      !p.height.toLowerCase().includes(filters.height.toLowerCase())
+    )
+      return false;
+    if (
+      filters.salary &&
+      p.salary &&
+      !p.salary.toLowerCase().includes(filters.salary.toLowerCase())
+    )
+      return false;
     if (filters.manglik != null && p.manglik !== filters.manglik) return false;
     if (filters.divorcee != null && p.divorcee !== filters.divorcee) return false;
     if (filters.nri != null && p.nri !== filters.nri) return false;
     if (filters.nearbyOnly && (p.distanceKm ?? 999) > 50) return false;
     return true;
   });
+}
+
+export function calcProfileCompletion(user: {
+  name?: string;
+  email?: string;
+  phone?: string;
+  city?: string;
+  profession?: string;
+  education?: string;
+  religion?: string;
+  about?: string;
+  age?: number | null;
+  image?: number | null;
+  imageUri?: string | null;
+}): number {
+  const checks = [
+    Boolean(user.name?.trim()),
+    Boolean(user.email?.trim()),
+    Boolean(user.phone?.trim()),
+    Boolean(user.city?.trim()),
+    Boolean(user.profession?.trim()),
+    Boolean(user.education?.trim()),
+    Boolean(user.religion?.trim()),
+    Boolean(user.about?.trim()),
+    Boolean(user.age),
+    Boolean(user.imageUri || user.image),
+  ];
+  const done = checks.filter(Boolean).length;
+  return Math.round((done / checks.length) * 100);
 }
 
 export function answerAiQuery(

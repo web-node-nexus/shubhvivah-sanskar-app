@@ -1,28 +1,97 @@
 import { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import React from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback } from 'react';
+import {
+  Alert,
+  FlatList,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useApp } from '../context/AppContext';
 import { RootStackParamList } from '../navigation/types';
+import { AppNotification } from '../types';
 import { colors } from '../theme/colors';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Notifications'>;
 
 export function NotificationsScreen({ navigation }: Props) {
-  const { notifications, markNotificationRead, markAllNotificationsRead } = useApp();
+  const {
+    notifications,
+    markNotificationRead,
+    clearAllNotifications,
+    removeNotification,
+  } = useApp();
+
+  const openNotification = useCallback(
+    (item: AppNotification) => {
+      markNotificationRead(item.id);
+
+      if (item.profileId) {
+        navigation.navigate('ProfileDetail', { profileId: item.profileId });
+        return;
+      }
+
+      switch (item.type) {
+        case 'match':
+        case 'daily':
+          navigation.navigate('MainTabs', { screen: 'Matches' });
+          break;
+        case 'like':
+        case 'view':
+        case 'shortlist':
+          navigation.navigate('Visitors');
+          break;
+        case 'birthday':
+          navigation.navigate('MainTabs', { screen: 'Chats' });
+          break;
+        default:
+          Alert.alert(item.title, item.body);
+          break;
+      }
+    },
+    [markNotificationRead, navigation],
+  );
+
+  const onClearAll = () => {
+    if (!notifications.length) return;
+    Alert.alert('Clear all', 'Remove all notifications?', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Clear',
+        style: 'destructive',
+        onPress: clearAllNotifications,
+      },
+    ]);
+  };
 
   return (
     <View style={styles.container}>
       <SafeAreaView style={styles.safe}>
         <View style={styles.header}>
-          <Pressable onPress={() => navigation.goBack()}>
+          <TouchableOpacity
+            onPress={() => navigation.goBack()}
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          >
             <Ionicons name="arrow-back" size={24} color={colors.white} />
-          </Pressable>
+          </TouchableOpacity>
           <Text style={styles.title}>Notifications</Text>
-          <Pressable onPress={markAllNotificationsRead}>
-            <Text style={styles.clear}>Clear all</Text>
-          </Pressable>
+          <TouchableOpacity
+            onPress={onClearAll}
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            disabled={!notifications.length}
+          >
+            <Text
+              style={[
+                styles.clear,
+                !notifications.length && styles.clearDisabled,
+              ]}
+            >
+              Clear all
+            </Text>
+          </TouchableOpacity>
         </View>
         <FlatList
           data={notifications}
@@ -32,9 +101,20 @@ export function NotificationsScreen({ navigation }: Props) {
             <Text style={styles.empty}>No notifications yet.</Text>
           }
           renderItem={({ item }) => (
-            <Pressable
+            <TouchableOpacity
+              activeOpacity={0.75}
               style={[styles.card, !item.read && styles.unread]}
-              onPress={() => markNotificationRead(item.id)}
+              onPress={() => openNotification(item)}
+              onLongPress={() =>
+                Alert.alert('Remove', 'Delete this notification?', [
+                  { text: 'Cancel', style: 'cancel' },
+                  {
+                    text: 'Delete',
+                    style: 'destructive',
+                    onPress: () => removeNotification(item.id),
+                  },
+                ])
+              }
             >
               <View style={styles.iconWrap}>
                 <Ionicons name={item.icon} size={20} color={colors.gold} />
@@ -45,7 +125,7 @@ export function NotificationsScreen({ navigation }: Props) {
                 <Text style={styles.time}>{item.time}</Text>
               </View>
               {!item.read && <View style={styles.dot} />}
-            </Pressable>
+            </TouchableOpacity>
           )}
         />
       </SafeAreaView>
@@ -63,14 +143,16 @@ const styles = StyleSheet.create({
     padding: 16,
     borderBottomWidth: 1,
     borderBottomColor: colors.borderLight,
+    zIndex: 2,
   },
   title: {
     fontFamily: 'PlayfairDisplay_600SemiBold',
     fontSize: 18,
     color: colors.white,
   },
-  clear: { color: colors.gold, fontSize: 13, fontWeight: '600' },
-  list: { padding: 16, gap: 10 },
+  clear: { color: colors.gold, fontSize: 13, fontWeight: '700' },
+  clearDisabled: { opacity: 0.35 },
+  list: { padding: 16, paddingBottom: 40 },
   empty: {
     color: colors.whiteDim,
     textAlign: 'center',

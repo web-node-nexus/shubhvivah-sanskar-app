@@ -3,10 +3,12 @@ import { CompositeScreenProps } from '@react-navigation/native';
 import { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Image } from 'expo-image';
+import * as ImagePicker from 'expo-image-picker';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useMemo, useState } from 'react';
 import {
   Alert,
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -16,6 +18,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AiFab } from '../components/AiFab';
+import { CallSessionModal } from '../components/CallSessionModal';
 import { GlassCard } from '../components/GlassCard';
 import { HomeProfileCard } from '../components/HomeProfileCard';
 import { PremiumGlowBadge } from '../components/PremiumGlowBadge';
@@ -139,11 +142,15 @@ export function HomeScreen({ navigation }: Props) {
     getUnreadNotificationCount,
   } = useApp();
 
-  const [localSearch, setLocalSearch] = useState(searchQuery);
+  const [localSearch, setLocalSearch] = useState('');
+  const [activeQuery, setActiveQuery] = useState(searchQuery);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [voiceOpen, setVoiceOpen] = useState(false);
+  const [voiceText, setVoiceText] = useState('');
+  const [callMode, setCallMode] = useState<'video' | 'audio' | 'meet' | 'intro' | null>(null);
   const unreadNotifs = getUnreadNotificationCount();
 
-  const recommended = searchProfiles(localSearch).slice(0, 6);
+  const recommended = searchProfiles(activeQuery).slice(0, 6);
   const luckyMatch = useMemo(
     () =>
       [...profiles].sort(
@@ -162,6 +169,50 @@ export function HomeScreen({ navigation }: Props) {
 
   const openProfile = (id: string) =>
     navigation.navigate('ProfileDetail', { profileId: id });
+
+  const commitSearch = (raw?: string) => {
+    const q = (raw ?? localSearch).trim();
+    setSearchQuery(q);
+    setActiveQuery(q);
+    setLocalSearch('');
+  };
+
+  const runImageSearch = async () => {
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) {
+      Alert.alert('Permission needed', 'Allow photos to search similar profiles.');
+      return;
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      quality: 0.7,
+    });
+    if (result.canceled) return;
+    const matches = searchProfiles('').slice(0, 4);
+    Alert.alert(
+      'Image Search',
+      `Found ${matches.length} similar profiles based on your photo.`,
+      [
+        {
+          text: 'View Top Match',
+          onPress: () => matches[0] && openProfile(matches[0].id),
+        },
+        { text: 'OK' },
+      ],
+    );
+  };
+
+  const applyVoiceSearch = () => {
+    const q = voiceText.trim();
+    if (!q) {
+      Alert.alert('Voice Search', 'Please type or speak your search.');
+      return;
+    }
+    commitSearch(q);
+    setVoiceOpen(false);
+    setVoiceText('');
+    Alert.alert('Voice Search', `Showing results for "${q}"`);
+  };
 
   return (
     <View style={styles.container}>
@@ -199,7 +250,7 @@ export function HomeScreen({ navigation }: Props) {
         >
           {/* Hero greeting */}
           <GlassCard padding={16}>
-            <Text style={styles.greeting}>{getGreeting(user.name)} 👋</Text>
+            <Text style={styles.greeting}>{getGreeting(user.name || 'Member')} 👋</Text>
             <View style={styles.heroStats}>
               <View style={styles.statBox}>
                 <Text style={styles.statValue}>{user.aiMatchScore ?? 98}%</Text>
@@ -235,25 +286,20 @@ export function HomeScreen({ navigation }: Props) {
               <TextInput
                 style={styles.searchInput}
                 value={localSearch}
-                onChangeText={(t) => {
-                  setLocalSearch(t);
-                  setSearchQuery(t);
-                }}
+                onChangeText={setLocalSearch}
                 placeholder="Smart search by name, city, profession..."
                 placeholderTextColor={colors.whiteDim}
+                returnKeyType="search"
+                blurOnSubmit
+                onSubmitEditing={() => commitSearch()}
               />
-              <Pressable
-                onPress={() =>
-                  Alert.alert('Voice Search 🎤', 'Listening... Speak your preferences.')
-                }
-              >
+              <Pressable onPress={() => commitSearch()} hitSlop={8}>
+                <Ionicons name="arrow-forward-circle" size={22} color={colors.gold} />
+              </Pressable>
+              <Pressable onPress={() => setVoiceOpen(true)}>
                 <Ionicons name="mic" size={20} color={colors.gold} />
               </Pressable>
-              <Pressable
-                onPress={() =>
-                  Alert.alert('Image Search', 'Upload a photo to find similar profiles.')
-                }
-              >
+              <Pressable onPress={runImageSearch}>
                 <Ionicons name="image-outline" size={20} color={colors.gold} />
               </Pressable>
             </View>
@@ -315,9 +361,7 @@ export function HomeScreen({ navigation }: Props) {
                         </Pressable>
                         {luckyMatch.hasVideoIntro ? (
                           <Pressable
-                            onPress={() =>
-                              Alert.alert('Video Intro', '30-second introduction')
-                            }
+                            onPress={() => setCallMode('intro')}
                           >
                             <Ionicons name="videocam" size={22} color={colors.gold} />
                           </Pressable>
@@ -434,18 +478,22 @@ export function HomeScreen({ navigation }: Props) {
           <View style={styles.connectRow}>
             {(
               [
-                { icon: 'videocam' as const, label: 'Video Call' },
-                { icon: 'call' as const, label: 'Audio Call' },
-                { icon: 'people' as const, label: 'Virtual Meet' },
-                { icon: 'play-circle' as const, label: '30s Intro' },
+                { icon: 'videocam' as const, label: 'Video Call', mode: 'video' as const },
+                { icon: 'call' as const, label: 'Audio Call', mode: 'audio' as const },
+                { icon: 'people' as const, label: 'Virtual Meet', mode: 'meet' as const },
+                { icon: 'play-circle' as const, label: '30s Intro', mode: 'intro' as const },
               ] as const
             ).map((c) => (
               <Pressable
                 key={c.label}
                 style={styles.connectItem}
-                onPress={() =>
-                  Alert.alert(c.label, 'Premium video features unlock for Diamond & VIP.')
-                }
+                onPress={() => {
+                  if (!luckyMatch) {
+                    Alert.alert(c.label, 'Open a profile to start connecting.');
+                    return;
+                  }
+                  setCallMode(c.mode);
+                }}
               >
                 <Ionicons name={c.icon} size={22} color={colors.gold} />
                 <Text style={styles.connectLabel}>{c.label}</Text>
@@ -502,6 +550,37 @@ export function HomeScreen({ navigation }: Props) {
 
       <AiFab onPress={() => navigation.navigate('AIAssistant')} />
       <SideMenu visible={menuOpen} onClose={() => setMenuOpen(false)} />
+      <CallSessionModal
+        visible={callMode != null}
+        mode={callMode ?? 'video'}
+        name={luckyMatch?.name || 'Match'}
+        onClose={() => setCallMode(null)}
+      />
+      <Modal visible={voiceOpen} transparent animationType="fade" onRequestClose={() => setVoiceOpen(false)}>
+        <View style={styles.voiceOverlay}>
+          <View style={styles.voiceCard}>
+            <Ionicons name="mic" size={36} color={colors.gold} />
+            <Text style={styles.voiceTitle}>Voice Search</Text>
+            <Text style={styles.voiceSub}>Speak using keyboard mic, or type what you want</Text>
+            <TextInput
+              style={styles.voiceInput}
+              value={voiceText}
+              onChangeText={setVoiceText}
+              placeholder="e.g. Software engineer in Indore"
+              placeholderTextColor={colors.whiteDim}
+              autoFocus
+            />
+            <View style={styles.voiceActions}>
+              <Pressable onPress={() => setVoiceOpen(false)}>
+                <Text style={styles.voiceCancel}>Cancel</Text>
+              </Pressable>
+              <Pressable onPress={applyVoiceSearch}>
+                <Text style={styles.voiceGo}>Search</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -730,4 +809,42 @@ const styles = StyleSheet.create({
   },
   premiumTitle: { color: colors.gold, fontWeight: '800', fontSize: 14 },
   premiumSub: { color: colors.whiteDim, fontSize: 11, marginTop: 3 },
+  voiceOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.65)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+  },
+  voiceCard: {
+    width: '100%',
+    backgroundColor: colors.maroonCard,
+    borderRadius: 18,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    gap: 10,
+  },
+  voiceTitle: { color: colors.white, fontSize: 18, fontWeight: '700' },
+  voiceSub: { color: colors.whiteDim, fontSize: 12, textAlign: 'center' },
+  voiceInput: {
+    width: '100%',
+    marginTop: 8,
+    backgroundColor: colors.maroonDark,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    color: colors.white,
+  },
+  voiceActions: {
+    marginTop: 8,
+    width: '100%',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  voiceCancel: { color: colors.whiteDim, fontWeight: '600', padding: 8 },
+  voiceGo: { color: colors.gold, fontWeight: '800', padding: 8 },
 });

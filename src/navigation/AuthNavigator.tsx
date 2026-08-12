@@ -1,9 +1,11 @@
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import React from 'react';
+import React, { useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { useApp } from '../context/AppContext';
+import { IntroVideoScreen } from '../screens/IntroVideoScreen';
 import { LandingScreen } from '../screens/LandingScreen';
 import { LoginScreen } from '../screens/LoginScreen';
+import { OnboardingScreen } from '../screens/OnboardingScreen';
 import { RegisterScreen } from '../screens/RegisterScreen';
 import { colors } from '../theme/colors';
 import { AuthStackParamList } from './types';
@@ -20,8 +22,15 @@ export function AuthNavigator() {
   );
 }
 
+/**
+ * Every app open:
+ * 1) Image slides (Skip / Next)
+ * 2) Intro video with sound (Skip)
+ * 3) Home / Login
+ */
 export function AppGate({ children }: { children: React.ReactNode }) {
   const { isLoading } = useApp();
+  const [step, setStep] = useState<'images' | 'video' | 'app'>('images');
 
   if (isLoading) {
     return (
@@ -36,6 +45,14 @@ export function AppGate({ children }: { children: React.ReactNode }) {
         <ActivityIndicator size="large" color={colors.gold} />
       </View>
     );
+  }
+
+  if (step === 'images') {
+    return <OnboardingScreen onDone={() => setStep('video')} />;
+  }
+
+  if (step === 'video') {
+    return <IntroVideoScreen onDone={() => setStep('app')} />;
   }
 
   return <>{children}</>;

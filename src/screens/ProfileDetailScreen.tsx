@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Alert,
   Pressable,
@@ -12,6 +12,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { CallSessionModal } from '../components/CallSessionModal';
 import { VerifiedBadge } from '../components/VerifiedBadge';
 import { TrustBadgesRow } from '../components/TrustBadgesRow';
 import { useApp } from '../context/AppContext';
@@ -19,6 +20,7 @@ import { RootStackParamList } from '../navigation/types';
 import { colors } from '../theme/colors';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ProfileDetail'>;
+type CallMode = 'video' | 'audio' | 'meet' | 'intro';
 
 export function ProfileDetailScreen({ navigation, route }: Props) {
   const { profileId } = route.params;
@@ -31,6 +33,7 @@ export function ProfileDetailScreen({ navigation, route }: Props) {
   } = useApp();
   const insets = useSafeAreaInsets();
   const profile = getProfile(profileId);
+  const [callMode, setCallMode] = useState<CallMode | null>(null);
 
   if (!profile) {
     return (
@@ -61,9 +64,22 @@ export function ProfileDetailScreen({ navigation, route }: Props) {
       icon: 'ellipsis-horizontal',
       label: 'More',
       onPress: () =>
-        Alert.alert(profile.name, 'Report, Block, or Share profile options.'),
+        Alert.alert(profile.name, undefined, [
+          { text: 'Share Profile', onPress: () => Alert.alert('Shared', 'Profile link copied.') },
+          { text: 'Report', onPress: () => Alert.alert('Reported', 'Thanks. Our team will review.') },
+          { text: 'Block', style: 'destructive', onPress: () => Alert.alert('Blocked', `${profile.name} has been blocked.`) },
+          { text: 'Cancel', style: 'cancel' },
+        ]),
     },
   ];
+
+  const startCall = (mode: CallMode, disabled?: boolean) => {
+    if (disabled) {
+      Alert.alert('Intro', 'This profile has no video introduction yet.');
+      return;
+    }
+    setCallMode(mode);
+  };
 
   return (
     <View style={styles.container}>
@@ -129,12 +145,13 @@ export function ProfileDetailScreen({ navigation, route }: Props) {
           <View style={styles.callRow}>
             {(
               [
-                { icon: 'videocam' as const, label: 'Video' },
-                { icon: 'call' as const, label: 'Audio' },
-                { icon: 'people' as const, label: 'Meet' },
+                { icon: 'videocam' as const, label: 'Video', mode: 'video' as const },
+                { icon: 'call' as const, label: 'Audio', mode: 'audio' as const },
+                { icon: 'people' as const, label: 'Meet', mode: 'meet' as const },
                 {
                   icon: 'play-circle' as const,
                   label: 'Intro',
+                  mode: 'intro' as const,
                   disabled: !profile.hasVideoIntro,
                 },
               ] as const
@@ -142,14 +159,7 @@ export function ProfileDetailScreen({ navigation, route }: Props) {
               <Pressable
                 key={c.label}
                 style={styles.callBtn}
-                onPress={() =>
-                  Alert.alert(
-                    c.label,
-                    'label' in c && 'disabled' in c && c.disabled
-                      ? 'No video intro available'
-                      : `${c.label} feature — available on Diamond & VIP.`,
-                  )
-                }
+                onPress={() => startCall(c.mode, 'disabled' in c ? c.disabled : false)}
               >
                 <Ionicons name={c.icon} size={18} color={colors.gold} />
                 <Text style={styles.callLabel}>{c.label}</Text>
@@ -175,6 +185,13 @@ export function ProfileDetailScreen({ navigation, route }: Props) {
           </Section>
         </View>
       </ScrollView>
+
+      <CallSessionModal
+        visible={callMode != null}
+        mode={callMode ?? 'video'}
+        name={profile.name}
+        onClose={() => setCallMode(null)}
+      />
     </View>
   );
 }

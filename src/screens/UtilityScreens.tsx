@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { GradientButton } from '../components/GradientButton';
+import { useApp } from '../context/AppContext';
 import { RootStackParamList } from '../navigation/types';
 import { colors } from '../theme/colors';
 
@@ -61,6 +62,7 @@ const PLANS = [
 
 export function PremiumScreen({ navigation, route }: PremiumProps) {
   const title = route.params?.title ?? 'Premium Membership';
+  const { activatePremium, user } = useApp();
   const [selected, setSelected] = useState('Platinum');
 
   return (
@@ -76,7 +78,9 @@ export function PremiumScreen({ navigation, route }: PremiumProps) {
         <ScrollView contentContainerStyle={styles.scroll}>
           <Text style={styles.hero}>Unlock luxury AI-powered matching</Text>
           <Text style={styles.sub}>
-            Gold · Platinum · Diamond · VIP — choose your journey
+            {user.isPremium
+              ? `Current plan: ${user.premiumTier?.toUpperCase() || 'ACTIVE'}`
+              : 'Gold · Platinum · Diamond · VIP — choose your journey'}
           </Text>
           {PLANS.map((plan) => (
             <Pressable
@@ -102,13 +106,12 @@ export function PremiumScreen({ navigation, route }: PremiumProps) {
             </Pressable>
           ))}
           <GradientButton
-            title={`Upgrade to ${selected}`}
-            onPress={() =>
-              Alert.alert(
-                'Premium Activated ✨',
-                `${selected} plan selected. Enjoy exclusive verified profiles & AI Match Boost!`,
-              )
-            }
+            title={`Activate ${selected}`}
+            onPress={() => {
+              const tier = selected.toLowerCase() as 'gold' | 'platinum' | 'diamond' | 'vip';
+              activatePremium(tier);
+              navigation.goBack();
+            }}
           />
         </ScrollView>
       </SafeAreaView>

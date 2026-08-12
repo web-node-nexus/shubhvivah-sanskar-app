@@ -41,6 +41,11 @@ type MenuItem = {
 
 export function UserProfileScreen({ navigation }: Props) {
   const { user, logout } = useApp();
+  const avatarSource = user.imageUri
+    ? { uri: user.imageUri }
+    : user.image
+      ? user.image
+      : null;
 
   const menuItems: MenuItem[] = [
     { icon: 'create-outline', label: 'Edit Profile', screen: 'EditProfile' },
@@ -72,17 +77,35 @@ export function UserProfileScreen({ navigation }: Props) {
       <SafeAreaView edges={['top']} style={styles.safe}>
         <ScrollView contentContainerStyle={styles.scroll}>
           <View style={styles.header}>
-            <View style={styles.avatarWrap}>
-              <Image source={user.image} style={styles.avatar} contentFit="cover" />
-              <View style={styles.verifiedPos}>
-                <VerifiedBadge small />
+            <Pressable
+              style={styles.avatarWrap}
+              onPress={() => navigation.navigate('EditProfile')}
+            >
+              {avatarSource ? (
+                <Image source={avatarSource} style={styles.avatar} contentFit="cover" />
+              ) : (
+                <View style={styles.avatarEmpty}>
+                  <Ionicons name="camera" size={28} color={colors.gold} />
+                  <Text style={styles.avatarHint}>Add Photo</Text>
+                </View>
+              )}
+            </Pressable>
+            {user.profileCompletion >= 80 ? (
+              <View style={styles.verifiedCenter}>
+                <VerifiedBadge />
               </View>
-            </View>
-            <Text style={styles.name}>{user.name}</Text>
+            ) : null}
+            <Text style={styles.name}>{user.name || 'Complete your profile'}</Text>
+            <Text style={styles.subMeta}>
+              {[user.city, user.profession].filter(Boolean).join(' • ') ||
+                'Tap Edit Profile to add your details'}
+            </Text>
             {user.isPremium && (
               <View style={styles.premiumBadge}>
                 <Ionicons name="ribbon" size={14} color={colors.gold} />
-                <Text style={styles.premiumText}>Premium Member</Text>
+                <Text style={styles.premiumText}>
+                  {user.premiumTier ? user.premiumTier.toUpperCase() : 'Premium'} Member
+                </Text>
               </View>
             )}
           </View>
@@ -113,14 +136,20 @@ export function UserProfileScreen({ navigation }: Props) {
                   if (item.onPress) item.onPress();
                   else if (item.screen) navigation.navigate(item.screen);
                 }}
-                style={styles.menuItem}
+                style={[styles.menuItem, item.danger && styles.logoutItem]}
               >
                 <Ionicons
                   name={item.icon}
                   size={22}
                   color={item.danger ? colors.danger : colors.gold}
                 />
-                <Text style={[styles.menuLabel, item.danger && styles.danger]}>
+                <Text
+                  style={[
+                    styles.menuLabel,
+                    item.danger && styles.danger,
+                    item.danger && styles.logoutLabel,
+                  ]}
+                >
                   {item.label}
                 </Text>
                 {item.badge && (
@@ -145,7 +174,7 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   scroll: { padding: 20, paddingBottom: 100 },
   header: { alignItems: 'center', marginBottom: 24 },
-  avatarWrap: { position: 'relative', marginBottom: 12 },
+  avatarWrap: { marginBottom: 10 },
   avatar: {
     width: 100,
     height: 100,
@@ -153,15 +182,36 @@ const styles = StyleSheet.create({
     borderWidth: 3,
     borderColor: colors.gold,
   },
-  verifiedPos: {
-    position: 'absolute',
-    bottom: 0,
-    right: -8,
+  avatarEmpty: {
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+    borderWidth: 2,
+    borderColor: colors.gold,
+    borderStyle: 'dashed',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    backgroundColor: colors.maroonCard,
+  },
+  avatarHint: { color: colors.whiteDim, fontSize: 11, fontWeight: '600' },
+  subMeta: {
+    color: colors.whiteMuted,
+    fontSize: 13,
+    textAlign: 'center',
+    marginTop: 4,
+    paddingHorizontal: 20,
+  },
+  verifiedCenter: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 10,
   },
   name: {
     fontFamily: 'PlayfairDisplay_700Bold',
     fontSize: 24,
     color: colors.white,
+    textAlign: 'center',
   },
   premiumBadge: {
     flexDirection: 'row',
@@ -240,6 +290,14 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   danger: { color: colors.danger },
+  logoutItem: {
+    justifyContent: 'center',
+    borderBottomWidth: 0,
+  },
+  logoutLabel: {
+    flex: 0,
+    textAlign: 'center',
+  },
   activeBadge: {
     backgroundColor: colors.verifiedBg,
     paddingHorizontal: 8,

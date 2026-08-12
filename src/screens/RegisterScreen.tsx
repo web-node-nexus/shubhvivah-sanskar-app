@@ -24,16 +24,29 @@ export function RegisterScreen({ navigation }: Props) {
   const { register } = useApp();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
 
   const handleRegister = async () => {
-    if (!name.trim() || !email.trim() || password.length < 6) {
-      Alert.alert('Error', 'Please fill all fields. Password must be 6+ characters.');
+    const cleanPhone = phone.replace(/\D/g, '');
+    const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+
+    if (!name.trim() || !emailOk || cleanPhone.length !== 10 || password.trim().length < 8) {
+      Alert.alert(
+        'Error',
+        'Please enter full name, valid email, 10-digit phone, and password (8+ characters).',
+      );
       return;
     }
+    if (password !== confirmPassword) {
+      Alert.alert('Error', 'Password and Confirm Password must match.');
+      return;
+    }
+
     setLoading(true);
-    const ok = await register(name, email, password);
+    const ok = await register(name, email, cleanPhone, password, confirmPassword);
     setLoading(false);
 
     if (ok) {
@@ -43,18 +56,6 @@ export function RegisterScreen({ navigation }: Props) {
         [
           {
             text: 'Go to Login',
-            onPress: () =>
-              navigation.navigate('Login', { email: email.trim().toLowerCase() }),
-          },
-        ],
-      );
-    } else {
-      Alert.alert(
-        'Already Registered',
-        'This email is already registered. Please login instead.',
-        [
-          {
-            text: 'Login',
             onPress: () =>
               navigation.navigate('Login', { email: email.trim().toLowerCase() }),
           },
@@ -70,13 +71,18 @@ export function RegisterScreen({ navigation }: Props) {
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={styles.flex}
         >
-          <ScrollView contentContainerStyle={styles.scroll}>
+          <ScrollView
+            contentContainerStyle={styles.scroll}
+            keyboardShouldPersistTaps="handled"
+          >
             <Pressable onPress={() => navigation.goBack()} style={styles.back}>
               <Ionicons name="arrow-back" size={24} color={colors.white} />
             </Pressable>
 
             <Text style={styles.title}>Create Profile</Text>
-            <Text style={styles.subtitle}>Join India's most trusted matrimony platform</Text>
+            <Text style={styles.subtitle}>
+              Join India's most trusted matrimony platform
+            </Text>
 
             <View style={styles.form}>
               <Text style={styles.label}>Full Name</Text>
@@ -99,13 +105,34 @@ export function RegisterScreen({ navigation }: Props) {
                 placeholderTextColor={colors.whiteDim}
               />
 
+              <Text style={styles.label}>Phone</Text>
+              <TextInput
+                style={styles.input}
+                value={phone}
+                onChangeText={(v) => setPhone(v.replace(/\D/g, '').slice(0, 10))}
+                keyboardType="number-pad"
+                maxLength={10}
+                placeholder="10 digit mobile number"
+                placeholderTextColor={colors.whiteDim}
+              />
+
               <Text style={styles.label}>Password</Text>
               <TextInput
                 style={styles.input}
                 value={password}
                 onChangeText={setPassword}
                 secureTextEntry
-                placeholder="Min 6 characters"
+                placeholder="Min 8 characters"
+                placeholderTextColor={colors.whiteDim}
+              />
+
+              <Text style={styles.label}>Confirm Password</Text>
+              <TextInput
+                style={styles.input}
+                value={confirmPassword}
+                onChangeText={setConfirmPassword}
+                secureTextEntry
+                placeholder="Re-enter password"
                 placeholderTextColor={colors.whiteDim}
               />
 
@@ -113,11 +140,13 @@ export function RegisterScreen({ navigation }: Props) {
                 title="Create Free Profile"
                 onPress={handleRegister}
                 loading={loading}
+                style={styles.btn}
               />
 
               <Pressable onPress={() => navigation.navigate('Login')}>
                 <Text style={styles.link}>
-                  Already have an account? <Text style={styles.linkGold}>Login</Text>
+                  Already have an account?{' '}
+                  <Text style={styles.linkGold}>Login</Text>
                 </Text>
               </Pressable>
             </View>
@@ -129,13 +158,10 @@ export function RegisterScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.maroonDark,
-  },
+  container: { flex: 1, backgroundColor: colors.maroonDark },
   safe: { flex: 1 },
   flex: { flex: 1 },
-  scroll: { padding: 24, paddingTop: 12 },
+  scroll: { padding: 24, paddingTop: 12, paddingBottom: 40 },
   back: {
     width: 40,
     height: 40,
@@ -172,14 +198,12 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     fontSize: 15,
   },
+  btn: { marginTop: 12 },
   link: {
     color: colors.whiteMuted,
     textAlign: 'center',
     marginTop: 20,
     fontSize: 14,
   },
-  linkGold: {
-    color: colors.gold,
-    fontWeight: '700',
-  },
+  linkGold: { color: colors.gold, fontWeight: '700' },
 });

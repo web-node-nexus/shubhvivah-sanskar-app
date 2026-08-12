@@ -9,12 +9,16 @@ import {
 } from '../types';
 
 export const images = {
-  logo: require('../../assets/images/logo.png'),
+  logo: require('../../assets/images/brand-logo.png'),
   splashCouple: require('../../assets/images/splash-couple.png'),
   bannerCouple: require('../../assets/images/banner-couple.png'),
   landingArchBg: require('../../assets/images/landing-arch-bg.png'),
-  landingWeddingHero: require('../../assets/images/landing-wedding-hero.png'),
+  landingWeddingHero: require('../../assets/images/landing-wedding-hero.jpg'),
   landingVerifiedCouple: require('../../assets/images/landing-verified-couple.png'),
+  onboardingBrideTraditional: require('../../assets/images/onboarding-bride-traditional.png'),
+  onboardingGroomSherwani: require('../../assets/images/onboarding-groom-sherwani.png'),
+  onboardingCoupleRomantic: require('../../assets/images/onboarding-couple-romantic.png'),
+  onboardingBrideModern: require('../../assets/images/onboarding-bride-modern.png'),
   lotusLogo: require('../../assets/images/lotus-logo.png'),
   lotusLogoGold: require('../../assets/images/lotus-logo-gold.png'),
   lotusTransparentGold: require('../../assets/images/lotus-transparent-gold.png'),
@@ -35,17 +39,25 @@ export const DEMO_CREDENTIALS = {
 
 export const currentUser: User = {
   id: 'user-1',
-  name: 'Yashi',
-  email: 'user@subhvivahsanskar.com',
-  phone: '+91 98765 43210',
-  image: images.yash,
-  isPremium: true,
-  premiumTier: 'diamond',
-  profileCompletion: 85,
-  city: 'Indore',
-  profession: 'Software Developer',
-  aiMatchScore: 98,
-  dailyNewMatches: 12,
+  name: '',
+  email: '',
+  phone: '',
+  image: null,
+  imageUri: null,
+  isPremium: false,
+  profileCompletion: 0,
+  city: '',
+  profession: '',
+  education: '',
+  religion: '',
+  caste: '',
+  about: '',
+  age: null,
+  height: '',
+  salary: '',
+  language: '',
+  diet: '',
+  dailyNewMatches: 0,
 };
 
 const allTrust = [
@@ -331,6 +343,7 @@ export const INITIAL_NOTIFICATIONS: AppNotification[] = [
     icon: 'heart',
     read: false,
     type: 'like',
+    profileId: 'p3',
   },
   {
     id: 'n2',
@@ -340,6 +353,7 @@ export const INITIAL_NOTIFICATIONS: AppNotification[] = [
     icon: 'eye',
     read: false,
     type: 'view',
+    profileId: 'p1',
   },
   {
     id: 'n3',
@@ -349,6 +363,7 @@ export const INITIAL_NOTIFICATIONS: AppNotification[] = [
     icon: 'star',
     read: false,
     type: 'match',
+    profileId: 'p4',
   },
   {
     id: 'n4',
@@ -358,6 +373,7 @@ export const INITIAL_NOTIFICATIONS: AppNotification[] = [
     icon: 'ribbon',
     read: true,
     type: 'daily',
+    profileId: 'p2',
   },
   {
     id: 'n5',
@@ -367,6 +383,7 @@ export const INITIAL_NOTIFICATIONS: AppNotification[] = [
     icon: 'person',
     read: true,
     type: 'shortlist',
+    profileId: 'p2',
   },
   {
     id: 'n6',
@@ -376,6 +393,7 @@ export const INITIAL_NOTIFICATIONS: AppNotification[] = [
     icon: 'gift',
     read: true,
     type: 'birthday',
+    profileId: 'p5',
   },
 ];
 
