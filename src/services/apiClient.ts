@@ -63,12 +63,25 @@ export async function apiRequest<T>(
   try {
     data = text ? JSON.parse(text) : null;
   } catch {
-    data = { message: text || 'Invalid server response' };
+    // Server sometimes returns HTML error pages (Laravel debug / hosting).
+    const looksHtml = /<html|<body|Illuminate\\|SQLSTATE/i.test(text);
+    data = {
+      message: looksHtml
+        ? 'Server error. Please try again in a moment.'
+        : text || 'Invalid server response',
+    };
   }
 
   if (!response.ok) {
+    const firstFieldError =
+      data?.errors &&
+      Object.values(data.errors as Record<string, string[]>)
+        .flat()
+        .find(Boolean);
+
     const error: ApiError = {
       message:
+        firstFieldError ||
         data?.message ||
         (response.status === 401
           ? 'Unauthorized. Please login again.'

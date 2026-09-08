@@ -1,12 +1,11 @@
+// Local Expo Go testing: temporarily use http://YOUR_PC_IP:8000
 export const API_BASE_URL = 'https://subhvivahsanskar.com';
 
-// Auth uses live website routes (/login, /register) via webAuthService.
-// Keep these for future dedicated /api endpoints after Hostinger deploy.
 export const API_ENDPOINTS = {
-  health: '/up',
-  login: '/login',
-  register: '/register',
-  logout: '/logout',
-  me: '/user/dashboard',
-  matches: '/user/matches',
+  health: '/api/health',
+  login: '/api/login',
+  register: '/api/register',
+  logout: '/api/logout',
+  me: '/api/user',
+  matches: '/api/matches',
 } as const;

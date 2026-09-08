@@ -1,5 +1,5 @@
-import { setApiToken } from './apiClient';
-import { webLogin, webLogout, webRegister } from './webAuthService';
+import { API_ENDPOINTS } from '../config/api';
+import { apiRequest, setApiToken } from './apiClient';
 
 export type ApiUser = {
   id: number | string;
@@ -33,26 +33,22 @@ export type MeResponse = {
   next: 'profile' | 'kyc' | 'dashboard';
 };
 
-const WEB_SESSION_TOKEN = 'web-session';
-
 export async function apiLogin(email: string, password: string): Promise<LoginResponse> {
-  const result = await webLogin(email, password);
-  await setApiToken(WEB_SESSION_TOKEN);
+  const data = await apiRequest<LoginResponse>(API_ENDPOINTS.login, {
+    method: 'POST',
+    auth: false,
+    body: { email, password },
+  });
 
-  return {
-    message: 'Login successful',
-    token: WEB_SESSION_TOKEN,
-    token_type: 'Bearer',
-    user: {
-      id: result.email,
-      name: result.name,
-      email: result.email,
-      profile_completion: result.next === 'profile' ? 40 : 80,
-      kyc_status: result.next === 'kyc' ? 'pending' : 'approved',
-      kyc_approved: result.next === 'dashboard',
-    },
-    next: result.next,
-  };
+  if (!data?.token) {
+    throw {
+      message: data?.message || 'Login failed. Please try again.',
+      status: 500,
+    };
+  }
+
+  await setApiToken(data.token);
+  return data;
 }
 
 export async function apiRegister(payload: {
@@ -62,40 +58,26 @@ export async function apiRegister(payload: {
   password: string;
   password_confirmation: string;
 }): Promise<RegisterResponse> {
-  await webRegister(payload);
-
-  return {
-    message: 'Account created successfully. Please sign in to continue.',
-    user: {
-      id: payload.email,
-      name: payload.name,
-      email: payload.email,
-      phone: payload.phone,
-      profile_completion: 0,
-      kyc_status: 'not_submitted',
-      kyc_approved: false,
-    },
-  };
+  return apiRequest<RegisterResponse>(API_ENDPOINTS.register, {
+    method: 'POST',
+    auth: false,
+    body: payload,
+  });
 }
 
 export async function apiMe(): Promise<MeResponse> {
-  // Live mobile API routes are not deployed yet; keep local session valid.
-  return {
-    user: {
-      id: 'session',
-      name: 'User',
-      email: '',
-      profile_completion: 40,
-      kyc_status: 'pending',
-      kyc_approved: false,
-    },
-    next: 'dashboard',
-  };
+  return apiRequest<MeResponse>(API_ENDPOINTS.me, {
+    method: 'GET',
+    auth: true,
+  });
 }
 
 export async function apiLogout(): Promise<void> {
   try {
-    await webLogout();
+    await apiRequest<{ message: string }>(API_ENDPOINTS.logout, {
+      method: 'POST',
+      auth: true,
+    });
   } finally {
     await setApiToken(null);
   }
