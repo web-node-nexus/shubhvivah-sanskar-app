@@ -1,4 +1,4 @@
-// Local Expo Go testing: temporarily use http://YOUR_PC_IP:8000
+// Live production API
 export const API_BASE_URL = 'https://subhvivahsanskar.com';
 
 export const API_ENDPOINTS = {

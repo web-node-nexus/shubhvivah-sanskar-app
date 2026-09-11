@@ -2,7 +2,7 @@
   "expo": {
     "name": "Subhvivahsanskar",
     "slug": "subhvivahsanskar",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/images/brand-logo.png",
     "userInterfaceStyle": "dark",
@@ -17,8 +17,9 @@
     },
     "android": {
       "package": "com.subhvivahsanskar.app",
-      "versionCode": 2,
+      "versionCode": 3,
       "softwareKeyboardLayoutMode": "resize",
+      "usesCleartextTraffic": true,
       "adaptiveIcon": {
         "backgroundColor": "#2D0A14",
         "foregroundImage": "./assets/images/brand-logo.png"

@@ -27,12 +27,21 @@ import {
   User,
 } from '../types';
 import { filterByAdvanced, calcProfileCompletion } from '../utils/helpers';
+import { defaultAvatarForGender, resolveMediaUrl } from '../utils/media';
 import { getApiToken, setApiToken } from '../services/apiClient';
-import { apiLogin, apiLogout, apiRegister, ApiUser } from '../services/authService';
+import {
+  apiLogout,
+  ApiUser,
+  loginWithFallback,
+  registerWithFallback,
+} from '../services/authService';
 
 const STORAGE_KEY = '@subhvivah_app_state';
 
 function mapApiUser(apiUser: ApiUser, prev?: User): User {
+  const photoUrl = resolveMediaUrl(
+    apiUser.profile_photo_url || apiUser.profile_photo || prev?.imageUri,
+  );
   const base: User = {
     ...defaultUser,
     ...(prev ?? {}),
@@ -42,13 +51,19 @@ function mapApiUser(apiUser: ApiUser, prev?: User): User {
     phone: apiUser.phone || prev?.phone || '',
     city: apiUser.city || prev?.city || '',
     profession: apiUser.profession || prev?.profession || '',
+    age: apiUser.age ?? prev?.age ?? null,
     isPremium: prev?.isPremium ?? false,
-    image: prev?.image ?? null,
-    imageUri: prev?.imageUri ?? null,
+    imageUri: photoUrl,
+    image: photoUrl
+      ? null
+      : prev?.image ?? defaultAvatarForGender(apiUser.gender),
   };
   return {
     ...base,
-    profileCompletion: calcProfileCompletion(base),
+    profileCompletion:
+      typeof apiUser.profile_completion === 'number'
+        ? apiUser.profile_completion
+        : calcProfileCompletion(base),
   };
 }
 
@@ -181,7 +196,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (!normalized || !pass) return false;
 
     try {
-      const data = await apiLogin(normalized, pass);
+      const data = await loginWithFallback(normalized, pass);
       setState((prev) => {
         const next = {
           ...prev,
@@ -213,7 +228,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       passwordConfirmation: string,
     ) => {
       try {
-        await apiRegister({
+        await registerWithFallback({
           name: name.trim(),
           email: email.trim().toLowerCase(),
           phone: phone.trim(),

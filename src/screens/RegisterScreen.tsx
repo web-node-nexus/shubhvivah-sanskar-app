@@ -15,8 +15,10 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { GradientButton } from '../components/GradientButton';
 import { useApp } from '../context/AppContext';
+import { images } from '../data/mockData';
 import { AuthStackParamList } from '../navigation/types';
 import { colors } from '../theme/colors';
+import { Image } from 'expo-image';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'Register'>;
 
@@ -79,6 +81,7 @@ export function RegisterScreen({ navigation }: Props) {
               <Ionicons name="arrow-back" size={24} color={colors.white} />
             </Pressable>
 
+            <Image source={images.logo} style={styles.logo} contentFit="contain" />
             <Text style={styles.title}>Create Profile</Text>
             <Text style={styles.subtitle}>
               Join India's most trusted matrimony platform
@@ -167,6 +170,12 @@ const styles = StyleSheet.create({
     height: 40,
     alignItems: 'center',
     justifyContent: 'center',
+    marginBottom: 16,
+  },
+  logo: {
+    width: 88,
+    height: 88,
+    alignSelf: 'center',
     marginBottom: 16,
   },
   title: {

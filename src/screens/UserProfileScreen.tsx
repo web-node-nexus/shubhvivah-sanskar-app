@@ -17,6 +17,7 @@ import { VerifiedBadge } from '../components/VerifiedBadge';
 import { useApp } from '../context/AppContext';
 import { MainTabParamList, RootStackParamList } from '../navigation/types';
 import { colors } from '../theme/colors';
+import { userAvatarSource } from '../utils/media';
 
 type Props = CompositeScreenProps<
   NativeStackScreenProps<MainTabParamList, 'Profile'>,
@@ -41,11 +42,7 @@ type MenuItem = {
 
 export function UserProfileScreen({ navigation }: Props) {
   const { user, logout } = useApp();
-  const avatarSource = user.imageUri
-    ? { uri: user.imageUri }
-    : user.image
-      ? user.image
-      : null;
+  const avatarSource = userAvatarSource(user);
 
   const menuItems: MenuItem[] = [
     { icon: 'create-outline', label: 'Edit Profile', screen: 'EditProfile' },
@@ -81,14 +78,7 @@ export function UserProfileScreen({ navigation }: Props) {
               style={styles.avatarWrap}
               onPress={() => navigation.navigate('EditProfile')}
             >
-              {avatarSource ? (
-                <Image source={avatarSource} style={styles.avatar} contentFit="cover" />
-              ) : (
-                <View style={styles.avatarEmpty}>
-                  <Ionicons name="camera" size={28} color={colors.gold} />
-                  <Text style={styles.avatarHint}>Add Photo</Text>
-                </View>
-              )}
+              <Image source={avatarSource} style={styles.avatar} contentFit="cover" />
             </Pressable>
             {user.profileCompletion >= 80 ? (
               <View style={styles.verifiedCenter}>

@@ -21,6 +21,7 @@ import { defaultAdvancedFilters } from '../data/mockData';
 import { RootStackParamList } from '../navigation/types';
 import { AdvancedFilters, User } from '../types';
 import { colors } from '../theme/colors';
+import { userAvatarSource } from '../utils/media';
 
 type Nav = NativeStackScreenProps<RootStackParamList, keyof RootStackParamList>['navigation'];
 
@@ -150,14 +151,19 @@ export function EditProfileScreen({
   return (
     <ScreenShell title="Edit Profile" navigation={navigation}>
       <Pressable style={styles.photoBox} onPress={pickPhoto}>
-        {form.imageUri ? (
-          <Image source={{ uri: form.imageUri }} style={styles.photo} contentFit="cover" />
-        ) : (
-          <View style={styles.photoEmpty}>
-            <Ionicons name="camera" size={32} color={colors.gold} />
-            <Text style={styles.photoHint}>Add your photo</Text>
-          </View>
-        )}
+        <Image
+          source={
+            form.imageUri
+              ? { uri: form.imageUri }
+              : userAvatarSource({ imageUri: null, image: user.image })
+          }
+          style={styles.photo}
+          contentFit="cover"
+        />
+        <View style={styles.photoOverlay}>
+          <Ionicons name="camera" size={18} color={colors.gold} />
+          <Text style={styles.photoHint}>Change photo</Text>
+        </View>
       </Pressable>
       <Field label="Full Name" value={form.name} onChangeText={(t) => set('name', t)} />
       <Field label="Phone" value={form.phone} onChangeText={(t) => set('phone', t)} keyboardType="phone-pad" />
@@ -395,8 +401,25 @@ const styles = StyleSheet.create({
     fontSize: 15,
   },
   multiline: { minHeight: 90, textAlignVertical: 'top' },
-  photoBox: { alignSelf: 'center', marginBottom: 8 },
-  photo: { width: 110, height: 110, borderRadius: 55 },
+  photoBox: {
+    alignSelf: 'center',
+    marginBottom: 12,
+    width: 110,
+    height: 110,
+    borderRadius: 55,
+    overflow: 'hidden',
+    borderWidth: 2,
+    borderColor: colors.gold,
+  },
+  photo: { width: '100%', height: '100%' },
+  photoOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0,0,0,0.35)',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    paddingBottom: 10,
+    gap: 2,
+  },
   photoEmpty: {
     width: 110,
     height: 110,
@@ -408,7 +431,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
   },
-  photoHint: { color: colors.whiteDim, fontSize: 12 },
+  photoHint: { color: colors.goldLight, fontSize: 11, fontWeight: '600' },
   switchRow: {
     flexDirection: 'row',
     alignItems: 'center',

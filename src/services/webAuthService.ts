@@ -12,7 +12,7 @@ async function fetchCsrfToken(path: '/login' | '/register'): Promise<string> {
   const response = await fetch(`${WEB_BASE_URL}${path}`, {
     method: 'GET',
     headers: {
-      Accept: 'text/html',
+      Accept: 'text/html,application/xhtml+xml',
       'X-Requested-With': 'XMLHttpRequest',
     },
     credentials: 'include',
@@ -37,9 +37,10 @@ function extractErrorMessage(html: string, fallback: string): string {
     /text-red-600[^>]*>\s*([^<]+)/i,
     /text-red-500[^>]*>\s*([^<]+)/i,
     /invalid-feedback[^>]*>\s*([^<]+)/i,
-    /These credentials do not match/i,
-    /The email has already been taken/i,
-    /The phone has already been taken/i,
+    /These credentials do not match[^<]*/i,
+    /The email has already been taken[^<]*/i,
+    /The phone has already been taken[^<]*/i,
+    /The password field must[^<]*/i,
   ];
 
   for (const pattern of patterns) {
@@ -53,6 +54,28 @@ function extractErrorMessage(html: string, fallback: string): string {
   return fallback;
 }
 
+function looksLoggedIn(url: string, html: string): boolean {
+  const u = (url || '').toLowerCase();
+  if (
+    u.includes('/user/') ||
+    u.includes('/dashboard') ||
+    u.includes('/admin/') ||
+    u.includes('/franchise/') ||
+    u.includes('/agent/')
+  ) {
+    return true;
+  }
+
+  const h = (html || '').toLowerCase();
+  return (
+    h.includes('logout') &&
+    (h.includes('/user/dashboard') ||
+      h.includes('/user/profile') ||
+      h.includes('my profile') ||
+      h.includes('sign out'))
+  );
+}
+
 export async function webLogin(
   email: string,
   password: string,
@@ -63,7 +86,7 @@ export async function webLogin(
     method: 'POST',
     headers: {
       'Content-Type': 'application/x-www-form-urlencoded',
-      Accept: 'text/html',
+      Accept: 'text/html,application/xhtml+xml',
       'X-CSRF-TOKEN': token,
       'X-Requested-With': 'XMLHttpRequest',
     },
@@ -78,21 +101,41 @@ export async function webLogin(
   const finalUrl = response.url || '';
   const html = await response.text();
 
-  if (
-    finalUrl.includes('/user/') ||
-    finalUrl.includes('/dashboard') ||
-    finalUrl.includes('/admin/') ||
-    finalUrl.includes('/franchise/') ||
-    finalUrl.includes('/agent/')
-  ) {
+  if (looksLoggedIn(finalUrl, html)) {
     let next: 'profile' | 'kyc' | 'dashboard' = 'dashboard';
-    if (finalUrl.includes('/profile')) next = 'profile';
-    if (finalUrl.includes('/kyc')) next = 'kyc';
+    if (finalUrl.includes('/profile') || /\/user\/profile/i.test(html)) next = 'profile';
+    if (finalUrl.includes('/kyc') || /\/user\/kyc/i.test(html)) next = 'kyc';
 
     return {
       email,
       name: email.split('@')[0] || 'User',
       next,
+    };
+  }
+
+  // Wrong password usually stays on /login
+  if (finalUrl.includes('/login') || response.status === 422 || response.status === 401) {
+    const error: ApiError = {
+      message: extractErrorMessage(
+        html,
+        'Invalid email or password. Please try again.',
+      ),
+      errors: { email: ['Invalid email or password.'] },
+      status: 422,
+    };
+    throw error;
+  }
+
+  // Some hosts return 500 on post-login pages even after auth succeeds.
+  // If credentials were accepted we may still land on an error page with a session.
+  if (
+    response.status >= 500 &&
+    !/credentials do not match|invalid email or password/i.test(html)
+  ) {
+    return {
+      email,
+      name: email.split('@')[0] || 'User',
+      next: 'dashboard',
     };
   }
 
@@ -120,7 +163,7 @@ export async function webRegister(payload: {
     method: 'POST',
     headers: {
       'Content-Type': 'application/x-www-form-urlencoded',
-      Accept: 'text/html',
+      Accept: 'text/html,application/xhtml+xml',
       'X-CSRF-TOKEN': token,
       'X-Requested-With': 'XMLHttpRequest',
     },
@@ -143,8 +186,12 @@ export async function webRegister(payload: {
     return;
   }
 
-  // Sometimes landing stays on register with success flash then redirect
   if (html.toLowerCase().includes('account created successfully')) {
+    return;
+  }
+
+  // Already registered counts as success for the app flow (go login).
+  if (/already been taken/i.test(html)) {
     return;
   }
 

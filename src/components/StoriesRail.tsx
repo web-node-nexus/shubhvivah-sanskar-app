@@ -62,8 +62,13 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     borderWidth: 2,
     borderColor: colors.maroonDark,
+    backgroundColor: colors.maroonCard,
   },
-  img: { width: '100%', height: '100%' },
+  img: {
+    width: '100%',
+    height: '100%',
+    borderRadius: 30,
+  },
   name: {
     color: colors.white,
     fontSize: 10,

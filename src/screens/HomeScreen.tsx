@@ -27,7 +27,7 @@ import { SideMenu } from '../components/SideMenu';
 import { StoriesRail } from '../components/StoriesRail';
 import { TrustBadgesRow } from '../components/TrustBadgesRow';
 import { useApp } from '../context/AppContext';
-import { stories } from '../data/mockData';
+import { stories, images } from '../data/mockData';
 import { MainTabParamList, RootStackParamList } from '../navigation/types';
 import { colors } from '../theme/colors';
 import { Profile } from '../types';
@@ -226,6 +226,9 @@ export function HomeScreen({ navigation }: Props) {
             <Ionicons name="menu" size={24} color={colors.gold} />
           </Pressable>
           <View style={styles.headerCenter}>
+            <View style={styles.headerLogoWrap}>
+              <Image source={images.logo} style={styles.headerLogo} contentFit="cover" />
+            </View>
             <Text style={styles.headerTitle}>Subhvivahsanskar</Text>
             <PremiumGlowBadge tier={user.premiumTier ?? 'diamond'} />
           </View>
@@ -603,7 +606,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  headerCenter: { alignItems: 'center', gap: 6 },
+  headerCenter: { alignItems: 'center', gap: 4 },
+  headerLogoWrap: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    overflow: 'hidden',
+    borderWidth: 1.5,
+    borderColor: 'rgba(212,175,55,0.55)',
+    backgroundColor: 'rgba(255,255,255,0.06)',
+  },
+  headerLogo: { width: '100%', height: '100%' },
   headerTitle: {
     fontFamily: 'PlayfairDisplay_600SemiBold',
     fontSize: 15,

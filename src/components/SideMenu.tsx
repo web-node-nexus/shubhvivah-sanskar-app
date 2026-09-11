@@ -11,7 +11,9 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Image } from 'expo-image';
 import { useApp } from '../context/AppContext';
+import { images } from '../data/mockData';
 import { MainTabParamList, RootStackParamList } from '../navigation/types';
 import { colors } from '../theme/colors';
 
@@ -66,8 +68,11 @@ export function SideMenu({ visible, onClose }: Props) {
         <Pressable style={StyleSheet.absoluteFillObject} onPress={onClose} />
         <View style={[styles.drawer, { paddingTop: insets.top + 16 }]}>
           <View style={styles.drawerHeader}>
+            <View style={styles.drawerLogoWrap}>
+              <Image source={images.logo} style={styles.drawerLogo} contentFit="cover" />
+            </View>
             <Text style={styles.drawerBrand}>Subhvivahsanskar</Text>
-            <Text style={styles.drawerUser}>{user.name}</Text>
+            <Text style={styles.drawerUser}>{user.name || 'Member'}</Text>
           </View>
           <ScrollView showsVerticalScrollIndicator={false}>
             {MENU_ITEMS.map((item) => (
@@ -123,6 +128,21 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: colors.borderLight,
     marginBottom: 8,
+    alignItems: 'flex-start',
+  },
+  drawerLogoWrap: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    overflow: 'hidden',
+    marginBottom: 12,
+    borderWidth: 1.5,
+    borderColor: 'rgba(212,175,55,0.55)',
+    backgroundColor: 'rgba(255,255,255,0.06)',
+  },
+  drawerLogo: {
+    width: '100%',
+    height: '100%',
   },
   drawerBrand: {
     fontFamily: 'PlayfairDisplay_600SemiBold',

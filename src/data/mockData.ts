@@ -42,7 +42,7 @@ export const currentUser: User = {
   name: '',
   email: '',
   phone: '',
-  image: null,
+  image: images.logo,
   imageUri: null,
   isPremium: false,
   profileCompletion: 0,

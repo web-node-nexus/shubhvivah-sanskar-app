@@ -87,7 +87,7 @@ export function LandingScreen({ navigation }: Props) {
                 style={styles.archFade}
               />
 
-              <Image source={images.logo} style={styles.logo} contentFit="cover" />
+              <Image source={images.logo} style={styles.logo} contentFit="contain" />
               <Text style={styles.brand}>Subhvivahsanskar</Text>
               <Text style={styles.tagline}>
                 Where Trust Meets <Text style={styles.gold}>True Love</Text>
@@ -244,11 +244,11 @@ const styles = StyleSheet.create({
     height: 80,
   },
   logo: {
-    width: 60,
-    height: 60,
+    width: 72,
+    height: 72,
     marginTop: 18,
     marginBottom: 6,
-    borderRadius: 30,
+    borderRadius: 36,
     overflow: 'hidden',
     borderWidth: 2,
     borderColor: 'rgba(212,175,55,0.55)',
